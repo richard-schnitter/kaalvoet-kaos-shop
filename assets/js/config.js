@@ -125,6 +125,17 @@ window.KK_CONFIG = {
        to change and no need to redeploy the Apps Script.                */
     reserveStock: false,
     liveStock: false,
+
+    /* --- BOOKING QUEUE (ON) ---------------------------------------------
+       Every disc shows who has booked it and who is next in line
+       ("Booked by Sarah K. · 2nd in line: Tom B."), so people can see what
+       is taken and put their name down in case the first person does not
+       take it. Only first name + surname initial is ever shown.
+
+       Manage it at /bookings.html: tap Sold to take a disc off the shop, or
+       Remove to drop someone so the next person moves up. Needs the
+       endpoint above. false hides it all.                                 */
+    showQueue: true,
     // Apps Script answers through a redirect and can cold-start, so it
     // regularly takes 3-6 seconds. At 4s the check was timing out and the
     // shop was quietly falling back to products.json -- which showed sold

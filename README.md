@@ -15,6 +15,7 @@ proof of payment. You confirm on WhatsApp and arrange the hand-over.
 | `index.html` | The shop — search, filters, quick view, bag |
 | `order.html` | Order form, banking details, proof-of-payment upload |
 | `manage.html` | **Admin.** Bulk photo import and stock editing. Not linked from the shop |
+| `bookings.html` | **Admin, works on a phone.** Who booked what, mark discs sold, drop people from the line |
 | `404.html` | Friendly not-found page |
 | `data/products.json` | Every product. The single source of truth |
 | `assets/js/config.js` | Your details — bank account, WhatsApp number, delivery options |
@@ -188,6 +189,46 @@ claim count that drives automatic sold-out — about five minutes to set up, no 
 
 If the endpoint ever fails, the confirmation screen tells the buyer to send the WhatsApp instead, so an
 order is never silently lost.
+
+---
+
+## Bookings: who has which disc, and who is next in line
+
+Every disc in the shop shows who has booked it and who is waiting behind them:
+
+> **Booked by** Sarah K. · **In line** Tom B. · *You'd be 3rd in line*
+
+Only first name + surname initial is ever shown publicly. Booking a disc someone already has puts you
+in line behind them; if they do not take it, it goes to the next person. The order page tells buyers
+this before they submit, and the confirmation (and the WhatsApp message) says where they landed.
+
+The list lives in the **Queue** tab of the orders spreadsheet, one row per disc per order. The first
+time the updated Apps Script runs it builds that tab from the orders already in the sheet, in the order
+they arrived.
+
+### Managing it: bookings.html
+
+Open **shop.kaalvoetkaos.co.za/bookings.html** on your phone.
+
+- **Sold** — the disc is paid for. It drops out of the shop for everyone.
+- **Remove** — someone pulled out. Everyone behind them moves up.
+- **Sold in person** — sold at training without a booking.
+- **Undo / Put back** — reverses any of the above.
+- **WhatsApp** — opens a chat with that buyer, message pre-filled.
+
+It asks for an admin PIN. Tap *Email me the link* and a link with the PIN built in goes to the shop
+email; open it once on your phone and it is remembered. The PIN is stored in the Apps Script under
+*Project Settings > Script properties > ADMIN_PIN* — change it there any time.
+
+You can also just type `SOLD` or `DROPPED` into the Status column of the Queue tab; the shop picks it
+up on the next page load.
+
+**The Apps Script must be updated for any of this to work** — paste the new
+`server/google-apps-script.gs`, Save, then *Deploy > Manage deployments > pencil > Version: New
+version > Deploy*. The URL stays the same. Until then the shop simply shows no booking info, and
+`bookings.html` says the script needs updating.
+
+`orders.showQueue: false` in `config.js` hides it all.
 
 ---
 

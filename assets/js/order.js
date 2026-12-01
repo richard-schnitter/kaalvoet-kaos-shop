@@ -136,6 +136,7 @@
           '<div class="summary-item__meta">' + esc(d.product.sku) +
             (d.variant ? ' · ' + esc(d.variant) : '') +
             (d.qty > 1 ? ' · x' + d.qty : '') + '</div>' +
+          queueNote(d.product) +
         '</div>' +
         '<div class="summary-item__price">' + money(d.subtotal) + '</div>' +
       '</div>'
@@ -148,6 +149,21 @@
     $('[data-summary-delivery-label]').textContent = state.delivery ? state.delivery.label : 'Delivery';
     $('[data-summary-delivery]').textContent = del > 0 ? money(del) : 'Free';
     $('[data-summary-total]').textContent = money(sub + del);
+  }
+
+  /** "Booked for you" or "You'll be 2nd in line", once the queue is known. */
+  function queueNote(p) {
+    const q = window.KK.queueOf(p);
+    if (!q.known) return '';
+    return q.nextBooked
+      ? '<div class="summary-item__queue is-yours">Not booked by anyone yet</div>'
+      : '<div class="summary-item__queue">Already booked — you’ll be ' + window.KK.ordinal(q.nextPlace) + ' in line</div>';
+  }
+
+  /** Short label for where an item lands: "booked for you" / "2nd in line". */
+  function placeLabel(it) {
+    if (!it || !it.place) return '';
+    return it.booked ? 'booked for you' : window.KK.ordinal(it.place) + ' in line';
   }
 
   function prefill() {
@@ -273,14 +289,20 @@
     const fd = new FormData(form);
     const get = (k) => (fd.get(k) || '').toString().trim();
 
-    const items = cart.detailed().map((d) => ({
-      sku: d.product.sku,
-      name: d.product.name,
-      variant: d.variant || null,
-      qty: d.qty,
-      unitPrice: d.product.price,
-      total: d.subtotal,
-    }));
+    const items = cart.detailed().map((d) => {
+      const it = {
+        sku: d.product.sku,
+        name: d.product.name,
+        variant: d.variant || null,
+        qty: d.qty,
+        unitPrice: d.product.price,
+        total: d.subtotal,
+      };
+      // Where this buyer expects to land in the line, as far as this page knows.
+      const q = window.KK.queueOf(d.product);
+      if (q.known) { it.place = q.nextPlace; it.booked = q.nextBooked; }
+      return it;
+    });
 
     // The endpoint refuses an order that would take more of a SKU than
     // exists, but only when the shop tells it how many exist. In interest
@@ -345,8 +367,10 @@
 
     const shown = order.items.slice(0, 25);
     shown.forEach((it) => {
+      const place = placeLabel(it);
       L.push('• ' + it.name + (it.variant ? ' (' + it.variant + ')' : '') +
-             (it.qty > 1 ? ' x' + it.qty : '') + ' — ' + money(it.total));
+             (it.qty > 1 ? ' x' + it.qty : '') + ' — ' + money(it.total) +
+             (place ? ' [' + place + ']' : ''));
     });
     if (order.items.length > shown.length) {
       L.push('• …and ' + (order.items.length - shown.length) + ' more items');
@@ -421,8 +445,27 @@
       if (body.claimed) window.KK.applyClaims(body.claimed);
       return { ok: false, unavailable: body.unavailable || [] };
     }
+    if (body && body.ok === false) throw new Error(body.error || 'Endpoint refused the order');
     if (body && body.claimed) window.KK.applyClaims(body.claimed);
-    return { ok: true };
+    // The reply carries the updated queue, so the shop shows this buyer's
+    // name straight away when they go back to it.
+    if (body && body.queue && typeof body.queue === 'object') {
+      window.KK.saveQueue(body.queue);
+    }
+    return { ok: true, placed: body && Array.isArray(body.placed) ? body.placed : null };
+  }
+
+  /** Fold the endpoint's { sku, ahead, sold } into the order's items. */
+  function applyPlaced(order, placed) {
+    if (!placed) return;
+    placed.forEach((pl) => {
+      const it = order.items.find((x) => x.sku === pl.sku);
+      const p = window.KK.catalogue.find((x) => x.sku === pl.sku);
+      if (!it || !p) return;
+      const left = Math.max(0, (p.baseStock == null ? p.stock : p.baseStock) - (Number(pl.sold) || 0));
+      it.place = (Number(pl.ahead) || 0) + 1;
+      it.booked = it.place <= left;
+    });
   }
 
   /** Drop anything that has sold out, and tell the buyer plainly. */
@@ -495,6 +538,7 @@
           if (!cart.count()) show('empty');
           return;
         }
+        if (result) applyPlaced(order, result.placed);
       } catch (err) {
         endpointFailed = true;
         console.error('[KK] order endpoint failed:', err);
@@ -510,6 +554,19 @@
 
     $('[data-confirm-ref]').textContent = order.ref;
     $('[data-confirm-wa]').href = whatsappLink(order);
+
+    // Where they landed in line for each disc.
+    const queueHost = $('[data-confirm-queue]');
+    if (queueHost) {
+      const placed = order.items.filter((it) => it.place);
+      queueHost.hidden = !placed.length;
+      queueHost.innerHTML = placed.map((it) =>
+        '<div class="confirm-queue__row' + (it.booked ? ' is-yours' : '') + '">' +
+          '<span>' + esc(it.name) + '</span>' +
+          '<span>' + esc(it.booked ? 'Booked for you' : window.KK.ordinal(it.place) + ' in line') + '</span>' +
+        '</div>'
+      ).join('');
+    }
 
     let note = CFG.orders.confirmationNote;
     if (endpointFailed) {

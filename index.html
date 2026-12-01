@@ -135,8 +135,15 @@
       <label class="toggle-stock">
         <input type="checkbox" data-instock checked>
         <span class="toggle-stock__track"></span>
-        <span>In stock only</span>
+        <span>Hide sold</span>
       </label>
+
+      <label class="sr-only" for="booking">Show booked or free discs</label>
+      <select class="select" id="booking" data-booking>
+        <option value="all">Booked &amp; free</option>
+        <option value="free">Not booked yet</option>
+        <option value="booked">Already booked</option>
+      </select>
 
       <label class="sr-only" for="sort">Sort products</label>
       <select class="select" id="sort" data-sort>
@@ -157,7 +164,7 @@
       <div id="discs" class="section__head">
         <div>
           <h2 class="section__title">The crate</h2>
-          <p class="section__note">Every disc is photographed individually. What you see is the exact disc you get — no two are the same, and once one is gone it is gone.</p>
+          <p class="section__note">Every disc is photographed individually. What you see is the exact disc you get — no two are the same, and once one is gone it is gone. Each one shows who has booked it; book a taken one and you are next in line.</p>
         </div>
       </div>
       <div class="grid" data-grid>
@@ -181,7 +188,7 @@
       <div class="field-grid" style="gap:18px">
         <div class="panel">
           <h3 class="panel__title"><span class="step-num">1</span>Pick your gear</h3>
-          <p class="panel__note" style="margin:0">Add whatever you like to your bag — pick as many as you want. Every disc is one-of-one, so if a few people ask for the same one I will come back to you and sort out who gets what before anyone pays.</p>
+          <p class="panel__note" style="margin:0">Every disc shows who has booked it. Free ones are first come, first served. If someone already has it, book it anyway — you go in line behind them, and if they do not take it, it comes to you.</p>
         </div>
         <div class="panel">
           <h3 class="panel__title"><span class="step-num">2</span>Send your details</h3>

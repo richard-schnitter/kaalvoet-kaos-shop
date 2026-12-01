@@ -163,7 +163,15 @@
       // What products.json says we started with, before anyone claimed any.
       p.baseStock = p.stock;
       p.claimed = 0;
+      // Booking queue: who has their name on it, and how many have sold.
+      p.line = [];
+      p.soldQty = 0;
     });
+
+    // Last known queue, so returning visitors see bookings immediately
+    // instead of waiting on the endpoint.
+    const cached = store.get(QUEUE_KEY, null);
+    if (cached && cached.queue && Date.now() - cached.at < QUEUE_CACHE_MS) applyQueue(cached.queue);
 
     // Deliberately not awaited. The shop draws from products.json straight
     // away and the live claim counts fold in when they arrive, which is
@@ -176,7 +184,22 @@
       }
     });
 
+    fetchQueue().then((queue) => {
+      if (!queue) return;
+      const first = !_queueFresh;
+      _queueFresh = true;
+      if (applyQueue(queue) || first) {
+        document.dispatchEvent(new CustomEvent('stock:change', { detail: { queue: queue } }));
+      }
+    });
+
     return _catalogue;
+  }
+
+  /** Stock left to sell = starting stock - live claims - sold off the queue. */
+  function recompute(p) {
+    const base = p.baseStock == null ? p.stock : p.baseStock;
+    p.stock = Math.max(0, base - (p.claimed || 0) - (p.soldQty || 0));
   }
 
   /* --- Live stock --------------------------------------------------------
@@ -224,14 +247,123 @@
 
     _catalogue.forEach((p) => {
       const claimed = Number(claims[p.sku]) || 0;
-      const base = p.baseStock == null ? p.stock : p.baseStock;
-      const left = Math.max(0, base - claimed);
-      if (p.claimed !== claimed || p.stock !== left) changed++;
+      const before = p.stock;
+      const was = p.claimed;
       p.claimed = claimed;
-      p.stock = left;
+      recompute(p);
+      if (was !== claimed || p.stock !== before) changed++;
     });
 
     return changed;
+  }
+
+  /* --- Booking queue -----------------------------------------------------
+     Everyone can see who has booked each disc and who is next in line. The
+     order endpoint keeps the list (the Queue tab in the orders sheet) and
+     hands out first name + surname initial only.                          */
+
+  const QUEUE_KEY = 'kk_queue_v1';
+  const QUEUE_CACHE_MS = 12 * 3600 * 1000;
+  let _queueFresh = false;      // true once this page load has heard from the endpoint
+  let _queueKnown = false;      // true once any queue (fresh or cached) is applied
+
+  function queueEndpoint() {
+    if (CFG.orders.showQueue === false) return '';
+    return CFG.orders.endpointUrl || '';
+  }
+
+  async function fetchQueue() {
+    const url = queueEndpoint();
+    if (!url) return null;
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), CFG.orders.stockTimeoutMs || 15000);
+
+    try {
+      const sep = url.indexOf('?') > -1 ? '&' : '?';
+      const res = await fetch(url + sep + 'queue=1&t=' + Date.now(), {
+        signal: controller.signal,
+        cache: 'no-store',
+        redirect: 'follow',
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      // An older receiver answers without a queue: show nothing rather than
+      // pretending nobody has booked anything.
+      if (!data || !data.queue || typeof data.queue !== 'object') return null;
+      saveQueue(data.queue);
+      return data.queue;
+    } catch (err) {
+      console.warn('[KK] booking queue unavailable:', err.message);
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function saveQueue(queue) {
+    store.set(QUEUE_KEY, { at: Date.now(), queue: queue });
+  }
+
+  /** Fold { SKU: { sold, line: [{ name, qty }] } } into the catalogue. */
+  function applyQueue(queue) {
+    if (!queue || !_catalogue) return 0;
+    _queueKnown = true;
+    let changed = 0;
+
+    _catalogue.forEach((p) => {
+      const q = Object.prototype.hasOwnProperty.call(queue, p.sku) ? queue[p.sku] : null;
+      const line = q && Array.isArray(q.line)
+        ? q.line.map((x) => ({
+            name: String((x && x.name) || 'Someone').slice(0, 30),
+            qty: Math.max(1, Math.floor(Number(x && x.qty) || 1)),
+          }))
+        : [];
+      const sold = Math.max(0, Math.floor(Number(q && q.sold) || 0));
+
+      const before = JSON.stringify([p.line, p.soldQty, p.stock]);
+      p.line = line;
+      p.soldQty = sold;
+      recompute(p);
+      if (JSON.stringify([p.line, p.soldQty, p.stock]) !== before) changed++;
+    });
+
+    return changed;
+  }
+
+  /**
+   * Where a product's queue stands.
+   *   holders  -- entries that get one (their place fits within stock left)
+   *   waiting  -- entries in line behind them
+   *   nextPlace / nextBooked -- what happens to the next person who books
+   */
+  function queueOf(p) {
+    const line = p.line || [];
+    const holders = [];
+    const waiting = [];
+    let taken = 0;
+    line.forEach((x) => {
+      const entry = { name: x.name, qty: x.qty, place: taken + 1 };
+      if (taken < p.stock) holders.push(entry); else waiting.push(entry);
+      taken += x.qty;
+    });
+    return {
+      known: _queueKnown,
+      line: line,
+      holders: holders,
+      waiting: waiting,
+      taken: taken,
+      free: Math.max(0, p.stock - taken),
+      nextPlace: taken + 1,
+      nextBooked: taken < p.stock,
+    };
+  }
+
+  /** 1 -> "1st", 2 -> "2nd", 11 -> "11th" */
+  function ordinal(n) {
+    const s = ['th', 'st', 'nd', 'rd'];
+    const v = n % 100;
+    return n + (s[(v - 20) % 10] || s[v] || s[0]);
   }
 
   /** Re-read live stock on demand — used right before an order is submitted. */
@@ -545,6 +677,7 @@
     store, cart, buyer,
     loadProducts, findProduct, imageFor, hasPhoto, discArt, versioned,
     fetchClaims, applyClaims, refreshStock, stockEndpoint,
+    fetchQueue, applyQueue, saveQueue, queueOf, ordinal,
     orderRef, toast, copy, renderChrome, updateCartButton,
     lightbox, closeLightbox,
     get catalogue() { return _catalogue || []; },

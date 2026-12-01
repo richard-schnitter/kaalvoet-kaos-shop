@@ -14,6 +14,7 @@
     query: '',
     sort: 'featured',
     inStockOnly: true,
+    booking: 'all',       // 'all' | 'free' (still up for grabs) | 'booked'
   };
 
   const CATEGORY_LABELS = {
@@ -59,6 +60,10 @@
     }
     if (state.inStockOnly) {
       list = list.filter((p) => p.stock > 0);
+    }
+    if (state.booking !== 'all') {
+      const wantFree = state.booking === 'free';
+      list = list.filter((p) => p.stock > 0 && window.KK.queueOf(p).nextBooked === wantFree);
     }
     if (state.query) {
       const q = state.query.toLowerCase();
@@ -129,17 +134,75 @@
 
   function badgesFor(p) {
     const out = [];
+    const q = window.KK.queueOf(p);
     if (p.stock <= 0) out.push('<span class="badge badge--out">Sold</span>');
     else {
-      if (p.unique) out.push('<span class="badge badge--unique">' + esc(CFG.shop.uniqueBadge) + '</span>');
+      if (q.known && !q.nextBooked) out.push('<span class="badge badge--booked">Booked</span>');
+      else if (p.unique) out.push('<span class="badge badge--unique">' + esc(CFG.shop.uniqueBadge) + '</span>');
       const tierBadge = p.tier && (CFG.shop.tierBadges || {})[p.tier];
       if (tierBadge) out.push('<span class="badge badge--new">' + esc(tierBadge) + '</span>');
       if (p.compareAt && p.compareAt > p.price) out.push('<span class="badge badge--deal">Deal</span>');
-      if (!p.unique && p.stock <= CFG.shop.lowStockAt) {
+      if (!p.unique && p.stock <= CFG.shop.lowStockAt && (!q.known || q.nextBooked)) {
         out.push('<span class="badge badge--low">Only ' + p.stock + ' left</span>');
       }
     }
     return out.join('');
+  }
+
+  /** Comma list that collapses past `max`: "Sarah K., Tom B. +2 more" */
+  function namesList(entries, max) {
+    const label = (e) => esc(e.name) + (e.qty > 1 ? ' ×' + e.qty : '');
+    const shown = entries.slice(0, max).map(label).join(', ');
+    const rest = entries.length - max;
+    return shown + (rest > 0 ? ' <span class="queue__more">+' + rest + ' more</span>' : '');
+  }
+
+  /**
+   * Who has booked it. Compact on cards, a numbered list in quick view.
+   * Says nothing until the queue has loaded, so a disc is never shown as
+   * free just because the endpoint was slow.
+   */
+  function queueHtml(p, full) {
+    if (p.stock <= 0) return '';
+    const q = window.KK.queueOf(p);
+    if (!q.known) return '';
+    const ord = window.KK.ordinal;
+
+    if (!q.line.length) {
+      return '<div class="queue queue--free"><span class="queue__dot" aria-hidden="true"></span>' +
+        (p.stock > 1 ? p.stock + ' available · nobody has booked yet' : 'Not booked yet — first in gets it') +
+        '</div>';
+    }
+
+    if (full) {
+      const items = q.holders.concat(q.waiting).map((e) => {
+        const isHolder = e.place <= p.stock;
+        return '<li class="queue__row' + (isHolder ? ' is-holder' : '') + '">' +
+          '<span class="queue__place">' + e.place + '</span>' +
+          '<span class="queue__name">' + esc(e.name) + (e.qty > 1 ? ' ×' + e.qty : '') + '</span>' +
+          '<span class="queue__state">' + (isHolder ? 'Booked' : ord(e.place) + ' in line') + '</span>' +
+        '</li>';
+      }).join('');
+      return '<div class="queue queue--full">' +
+        '<div class="queue__title">Who has booked it</div>' +
+        '<ol class="queue__list">' + items + '</ol>' +
+        '<p class="queue__you">' + (q.nextBooked
+          ? (q.free > 1 ? q.free + ' still up for grabs.' : '1 still up for grabs — book it and it is yours.')
+          : 'Book it and you go <strong>' + ord(q.nextPlace) + ' in line</strong>. If the people ahead ' +
+            'of you do not take it, it comes to you.') +
+        '</p>' +
+      '</div>';
+    }
+
+    let html = '<div class="queue' + (q.nextBooked ? '' : ' queue--taken') + '">';
+    html += '<div class="queue__line"><span class="queue__k">Booked by</span> ' + namesList(q.holders, 2) + '</div>';
+    if (q.waiting.length) {
+      html += '<div class="queue__line"><span class="queue__k">In line</span> ' + namesList(q.waiting, 2) + '</div>';
+    }
+    html += '<div class="queue__hint">' + (q.nextBooked
+      ? q.free + ' of ' + p.stock + ' still free'
+      : 'You’d be ' + ord(q.nextPlace) + ' in line') + '</div>';
+    return html + '</div>';
   }
 
   function cardHtml(p) {
@@ -161,6 +224,7 @@
           '<div class="card__meta">' + esc(p.subcategory || p.category) +
             (p.condition && p.condition !== 'Brand new' ? ' · ' + esc(p.condition) : '') + '</div>' +
           '<h3 class="card__name">' + esc(p.name) + '</h3>' +
+          queueHtml(p, false) +
           '<div class="card__specs">' + specs.map((s) => '<span class="spec">' + esc(s) + '</span>').join('') + '</div>' +
           '<div class="card__foot">' +
             '<div class="price">' + money(p.price) +
@@ -184,8 +248,14 @@
         '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>';
     }
     const inBag = cart.qtyOf(p.id) >= p.stock;
-    return '<button class="add-btn' + (inBag ? ' is-added' : '') + '" data-add="' + esc(p.id) + '" type="button"' +
-      (inBag ? ' disabled' : '') + ' aria-label="Add ' + esc(p.name) + ' to bag">' +
+    const q = window.KK.queueOf(p);
+    const queueing = q.known && !q.nextBooked;
+    const label = queueing
+      ? 'Get in line for ' + p.name + ' (' + window.KK.ordinal(q.nextPlace) + ')'
+      : 'Add ' + p.name + ' to bag';
+    return '<button class="add-btn' + (inBag ? ' is-added' : '') + (queueing && !inBag ? ' add-btn--queue' : '') +
+      '" data-add="' + esc(p.id) + '" type="button"' +
+      (inBag ? ' disabled' : '') + ' aria-label="' + esc(label) + '" title="' + esc(label) + '">' +
       (inBag
         ? '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>'
         : '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>') +
@@ -228,6 +298,10 @@
 
     body.innerHTML = items.map((d) => {
       const p = d.product;
+      const q = window.KK.queueOf(p);
+      const lineNote = q.known && !q.nextBooked
+        ? '<div class="line-item__queue">Already booked — you’ll be ' + window.KK.ordinal(q.nextPlace) + ' in line</div>'
+        : '';
       return (
         '<div class="line-item">' +
           '<div class="line-item__media"><img src="' + esc(window.KK.imageFor(p)) + '" alt="" loading="lazy"></div>' +
@@ -236,6 +310,7 @@
             '<div class="line-item__sub">' + esc(p.sku) +
               (d.variant ? ' · ' + esc(d.variant) : '') +
               ' · ' + money(p.price) + ' each</div>' +
+            lineNote +
             '<div class="line-item__foot">' +
               (p.unique
                 ? '<span class="line-item__sub" style="margin:0">One of one</span>'
@@ -332,6 +407,8 @@
       ? p.images.map(window.KK.versioned)
       : [window.KK.discArt(p)];
     const hasVariants = p.variants && p.variants.length;
+    const q = window.KK.queueOf(p);
+    const queueing = q.known && !q.nextBooked;
 
     $('[data-modal-panel]').innerHTML =
       '<button class="modal__close" data-modal-close type="button" aria-label="Close">' +
@@ -354,6 +431,7 @@
           (p.compareAt && p.compareAt > p.price ? '<span class="price__was" style="font-size:14px">' + money(p.compareAt) + '</span>' : '') +
         '</div>' +
         '<p class="modal__desc">' + esc(p.description || '') + '</p>' +
+        queueHtml(p, true) +
         (hasVariants
           ? '<div class="field"><span class="field__label">' + esc(p.variantLabel || 'Option') + '<span class="req">*</span></span>' +
             '<div class="chips" data-variant-picker>' +
@@ -369,12 +447,25 @@
         '</div>' +
         '<div style="margin-top:auto;padding-top:6px">' +
           (p.stock > 0
-            ? '<button class="btn btn--primary btn--block btn--lg" data-modal-add="' + esc(p.id) + '" type="button">Add to bag · ' + money(p.price) + '</button>'
+            ? '<button class="btn ' + (queueing ? 'btn--gold' : 'btn--primary') + ' btn--block btn--lg" data-modal-add="' + esc(p.id) + '" type="button">' +
+                (queueing
+                  ? 'Get in line (' + window.KK.ordinal(q.nextPlace) + ') · ' + money(p.price)
+                  : 'Add to bag · ' + money(p.price)) + '</button>'
             : '<button class="btn btn--ghost btn--block btn--lg" disabled>Sold out</button>') +
           '<p style="font-size:11.5px;color:var(--muted-2);text-align:center;margin:11px 0 0">' +
-            'No payment taken here. You pay by EFT and upload the proof on the order page.</p>' +
+            (queueing
+              ? 'Nothing to pay unless it comes to you. Your first name and surname initial show on the disc.'
+              : 'No payment taken here. You pay by EFT and upload the proof on the order page.') + '</p>' +
         '</div>' +
       '</div>';
+  }
+
+  function addedMessage(p) {
+    const q = window.KK.queueOf(p);
+    if (q.known && !q.nextBooked) {
+      return p.name + ' added — you’ll be ' + window.KK.ordinal(q.nextPlace) + ' in line once you order';
+    }
+    return p.name + ' added to your bag';
   }
 
   /* --- Events -------------------------------------------------------------- */
@@ -410,6 +501,8 @@
     // Sort + stock toggle
     $('[data-sort]').addEventListener('change', function () { state.sort = this.value; render(); });
     $('[data-instock]').addEventListener('change', function () { state.inStockOnly = this.checked; render(); });
+    const bookingSel = $('[data-booking]');
+    if (bookingSel) bookingSel.addEventListener('change', function () { state.booking = this.value; render(); });
 
     // Grid delegation
     $('[data-grid]').addEventListener('click', (e) => {
@@ -420,7 +513,7 @@
       if (add) {
         const p = window.KK.findProduct(add.dataset.add);
         cart.add(p.id, 1, null);
-        window.KK.toast(p.name + ' added to your bag');
+        window.KK.toast(addedMessage(p));
         render();
         renderCart();
         return;
@@ -428,10 +521,11 @@
 
       const reset = e.target.closest('[data-reset]');
       if (reset) {
-        state.query = ''; state.category = 'all'; state.inStockOnly = true;
+        state.query = ''; state.category = 'all'; state.inStockOnly = true; state.booking = 'all';
         $('[data-search]').value = '';
         $('[data-search-clear]').classList.add('hidden');
         $('[data-instock]').checked = true;
+        if ($('[data-booking]')) $('[data-booking]').value = 'all';
         renderChips();
         render();
       }
@@ -496,7 +590,7 @@
           return;
         }
         cart.add(p.id, 1, variant);
-        window.KK.toast(p.name + ' added to your bag');
+        window.KK.toast(addedMessage(p));
         closeModal();
         render();
         renderCart();
@@ -513,6 +607,7 @@
       renderChips();
       render();
       renderCart();
+      if (modalProduct) renderModal();
       if (dropped > 0) {
         window.KK.toast(dropped + ' item(s) in your bag just sold out', 'bad');
       }
