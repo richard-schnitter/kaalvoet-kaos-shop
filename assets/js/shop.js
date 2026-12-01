@@ -151,7 +151,7 @@
 
   /** Comma list that collapses past `max`: "Sarah K., Tom B. +2 more" */
   function namesList(entries, max) {
-    const label = (e) => esc(e.name) + (e.qty > 1 ? ' ×' + e.qty : '');
+    const label = (e) => esc(e.name || 'Someone') + (e.qty > 1 ? ' ×' + e.qty : '');
     const shown = entries.slice(0, max).map(label).join(', ');
     const rest = entries.length - max;
     return shown + (rest > 0 ? ' <span class="queue__more">+' + rest + ' more</span>' : '');
@@ -174,23 +174,42 @@
         '</div>';
     }
 
+    const you = (q.nextBooked
+      ? (q.free > 1 ? q.free + ' still up for grabs.' : '1 still up for grabs — book it and it is yours.')
+      : 'Book it and you go <strong>' + ord(q.nextPlace) + ' in line</strong>. If the people ahead ' +
+        'of you do not take it, it comes to you.');
+
+    // Names not available yet (older order receiver): counts only.
+    if (q.anonymous) {
+      const people = q.taken === 1 ? '1 person has' : q.taken + ' people have';
+      if (full) {
+        return '<div class="queue queue--full">' +
+          '<div class="queue__title">Already booked</div>' +
+          '<p class="queue__you" style="margin:0;color:var(--sand)">' + people + ' booked this.</p>' +
+          '<p class="queue__you">' + you + '</p>' +
+        '</div>';
+      }
+      return '<div class="queue' + (q.nextBooked ? '' : ' queue--taken') + '">' +
+        '<div class="queue__line"><span class="queue__k">Booked</span> ' + people + ' booked it</div>' +
+        '<div class="queue__hint">' + (q.nextBooked
+          ? q.free + ' of ' + p.stock + ' still free'
+          : 'You’d be ' + ord(q.nextPlace) + ' in line') + '</div>' +
+      '</div>';
+    }
+
     if (full) {
       const items = q.holders.concat(q.waiting).map((e) => {
         const isHolder = e.place <= p.stock;
         return '<li class="queue__row' + (isHolder ? ' is-holder' : '') + '">' +
           '<span class="queue__place">' + e.place + '</span>' +
-          '<span class="queue__name">' + esc(e.name) + (e.qty > 1 ? ' ×' + e.qty : '') + '</span>' +
+          '<span class="queue__name">' + esc(e.name || 'Someone') + (e.qty > 1 ? ' ×' + e.qty : '') + '</span>' +
           '<span class="queue__state">' + (isHolder ? 'Booked' : ord(e.place) + ' in line') + '</span>' +
         '</li>';
       }).join('');
       return '<div class="queue queue--full">' +
         '<div class="queue__title">Who has booked it</div>' +
         '<ol class="queue__list">' + items + '</ol>' +
-        '<p class="queue__you">' + (q.nextBooked
-          ? (q.free > 1 ? q.free + ' still up for grabs.' : '1 still up for grabs — book it and it is yours.')
-          : 'Book it and you go <strong>' + ord(q.nextPlace) + ' in line</strong>. If the people ahead ' +
-            'of you do not take it, it comes to you.') +
-        '</p>' +
+        '<p class="queue__you">' + you + '</p>' +
       '</div>';
     }
 

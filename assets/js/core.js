@@ -280,19 +280,22 @@
     const timer = setTimeout(() => controller.abort(), CFG.orders.stockTimeoutMs || 15000);
 
     try {
+      // stock=1 as well: the current receiver answers ?queue with names, an
+      // older one ignores it and answers ?stock with bare counts instead.
       const sep = url.indexOf('?') > -1 ? '&' : '?';
-      const res = await fetch(url + sep + 'queue=1&t=' + Date.now(), {
+      const res = await fetch(url + sep + 'queue=1&stock=1&t=' + Date.now(), {
         signal: controller.signal,
         cache: 'no-store',
         redirect: 'follow',
       });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
-      // An older receiver answers without a queue: show nothing rather than
-      // pretending nobody has booked anything.
-      if (!data || !data.queue || typeof data.queue !== 'object') return null;
-      saveQueue(data.queue);
-      return data.queue;
+      let queue = null;
+      if (data && data.queue && typeof data.queue === 'object') queue = data.queue;
+      else if (data && data.claimed && typeof data.claimed === 'object') queue = claimsToQueue(data.claimed);
+      if (!queue) return null;
+      saveQueue(queue);
+      return queue;
     } catch (err) {
       console.warn('[KK] booking queue unavailable:', err.message);
       return null;
@@ -305,6 +308,23 @@
     store.set(QUEUE_KEY, { at: Date.now(), queue: queue });
   }
 
+  /**
+   * An older Apps Script only keeps a count per SKU. Turn that into a line
+   * of anonymous bookings, so the shop can still say "Booked · 2 people"
+   * until the script is updated and real names come through.
+   */
+  function claimsToQueue(claims) {
+    const out = {};
+    Object.keys(claims || {}).forEach((sku) => {
+      const n = Math.min(50, Math.max(0, Math.floor(Number(claims[sku]) || 0)));
+      if (!n) return;
+      const line = [];
+      for (let i = 0; i < n; i++) line.push({ name: '', qty: 1 });
+      out[sku] = { sold: 0, line: line };
+    });
+    return out;
+  }
+
   /** Fold { SKU: { sold, line: [{ name, qty }] } } into the catalogue. */
   function applyQueue(queue) {
     if (!queue || !_catalogue) return 0;
@@ -315,7 +335,7 @@
       const q = Object.prototype.hasOwnProperty.call(queue, p.sku) ? queue[p.sku] : null;
       const line = q && Array.isArray(q.line)
         ? q.line.map((x) => ({
-            name: String((x && x.name) || 'Someone').slice(0, 30),
+            name: String((x && x.name) || '').slice(0, 30),   // '' = name not known
             qty: Math.max(1, Math.floor(Number(x && x.qty) || 1)),
           }))
         : [];
@@ -349,6 +369,7 @@
     });
     return {
       known: _queueKnown,
+      anonymous: line.length > 0 && line.every((x) => !x.name),
       line: line,
       holders: holders,
       waiting: waiting,
@@ -677,7 +698,7 @@
     store, cart, buyer,
     loadProducts, findProduct, imageFor, hasPhoto, discArt, versioned,
     fetchClaims, applyClaims, refreshStock, stockEndpoint,
-    fetchQueue, applyQueue, saveQueue, queueOf, ordinal,
+    fetchQueue, applyQueue, saveQueue, claimsToQueue, queueOf, ordinal,
     orderRef, toast, copy, renderChrome, updateCartButton,
     lightbox, closeLightbox,
     get catalogue() { return _catalogue || []; },

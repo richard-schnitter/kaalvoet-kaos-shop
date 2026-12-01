@@ -451,6 +451,9 @@
     // name straight away when they go back to it.
     if (body && body.queue && typeof body.queue === 'object') {
       window.KK.saveQueue(body.queue);
+    } else if (body && body.claimed && typeof body.claimed === 'object' && CFG.orders.showQueue !== false) {
+      // Older receiver: counts only, still enough for "Booked · 2 people".
+      window.KK.saveQueue(window.KK.claimsToQueue(body.claimed));
     }
     return { ok: true, placed: body && Array.isArray(body.placed) ? body.placed : null };
   }
