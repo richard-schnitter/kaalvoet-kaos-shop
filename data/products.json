@@ -1,5 +1,5 @@
 {
-  "updated": "2026-09-09T13:38:17Z",
+  "updated": "2026-12-03T20:17:29Z",
   "currency": "ZAR",
   "products": [
     {
@@ -11,7 +11,7 @@
       "brand": "Discraft",
       "price": 240,
       "compareAt": null,
-      "stock": 1,
+      "stock": 0,
       "unique": true,
       "colors": [
         "#f57e25",
@@ -127,7 +127,7 @@
       "brand": "Discraft",
       "price": 160,
       "compareAt": null,
-      "stock": 1,
+      "stock": 0,
       "unique": true,
       "colors": [
         "#f57e25",
@@ -150,7 +150,7 @@
     {
       "id": "kk-d06",
       "sku": "KK-D06",
-      "name": "Burkes Palace Mountain Ranch CA",
+      "name": "Burr's Place Mountain Ranch CA",
       "category": "discs",
       "subcategory": "Ultra-Star",
       "brand": "Discraft",
@@ -185,7 +185,7 @@
       "brand": "Discraft",
       "price": 160,
       "compareAt": null,
-      "stock": 2,
+      "stock": 0,
       "unique": false,
       "colors": [
         "#f57e25",
@@ -214,7 +214,7 @@
       "brand": "Discraft",
       "price": 240,
       "compareAt": null,
-      "stock": 1,
+      "stock": 0,
       "unique": true,
       "colors": [
         "#f57e25",
@@ -243,7 +243,7 @@
       "brand": "Discraft",
       "price": 240,
       "compareAt": null,
-      "stock": 1,
+      "stock": 0,
       "unique": true,
       "colors": [
         "#f57e25",
@@ -272,7 +272,7 @@
       "brand": "Discraft",
       "price": 240,
       "compareAt": null,
-      "stock": 1,
+      "stock": 0,
       "unique": true,
       "colors": [
         "#f57e25",
@@ -330,7 +330,7 @@
       "brand": "Discraft",
       "price": 220,
       "compareAt": null,
-      "stock": 1,
+      "stock": 0,
       "unique": true,
       "colors": [
         "#f57e25",
@@ -388,7 +388,7 @@
       "brand": "Discraft",
       "price": 220,
       "compareAt": null,
-      "stock": 3,
+      "stock": 0,
       "unique": false,
       "colors": [
         "#f57e25",
@@ -417,7 +417,7 @@
       "brand": "Discraft",
       "price": 160,
       "compareAt": null,
-      "stock": 1,
+      "stock": 0,
       "unique": true,
       "colors": [
         "#f57e25",
@@ -446,7 +446,7 @@
       "brand": "Discraft",
       "price": 240,
       "compareAt": null,
-      "stock": 1,
+      "stock": 0,
       "unique": true,
       "colors": [
         "#f57e25",
@@ -475,7 +475,7 @@
       "brand": "Discraft",
       "price": 240,
       "compareAt": null,
-      "stock": 1,
+      "stock": 0,
       "unique": true,
       "colors": [
         "#f57e25",
@@ -504,7 +504,7 @@
       "brand": "Discraft",
       "price": 190,
       "compareAt": null,
-      "stock": 2,
+      "stock": 1,
       "unique": false,
       "colors": [
         "#f57e25",
@@ -591,7 +591,7 @@
       "brand": "Discraft",
       "price": 190,
       "compareAt": null,
-      "stock": 1,
+      "stock": 0,
       "unique": true,
       "colors": [
         "#f57e25",
@@ -620,7 +620,7 @@
       "brand": "Discraft",
       "price": 240,
       "compareAt": null,
-      "stock": 1,
+      "stock": 0,
       "unique": true,
       "colors": [
         "#f57e25",
@@ -794,7 +794,7 @@
       "brand": "Discraft",
       "price": 240,
       "compareAt": null,
-      "stock": 1,
+      "stock": 0,
       "unique": true,
       "colors": [
         "#f57e25",
@@ -875,7 +875,7 @@
     {
       "id": "kk-d31",
       "sku": "KK-D31",
-      "name": "Murdoch Ultimate Club Mules",
+      "name": "Murdoch Milks Ultimate Club",
       "category": "discs",
       "subcategory": "Ultra-Star",
       "brand": "Discraft",
@@ -910,7 +910,7 @@
       "brand": "Discraft",
       "price": 240,
       "compareAt": null,
-      "stock": 1,
+      "stock": 0,
       "unique": true,
       "colors": [
         "#f57e25",
@@ -939,7 +939,7 @@
       "brand": "Discraft",
       "price": 240,
       "compareAt": null,
-      "stock": 1,
+      "stock": 0,
       "unique": true,
       "colors": [
         "#f57e25",
@@ -1055,7 +1055,7 @@
       "brand": "Discraft",
       "price": 240,
       "compareAt": null,
-      "stock": 1,
+      "stock": 0,
       "unique": true,
       "colors": [
         "#f57e25",
@@ -1113,7 +1113,7 @@
       "brand": "Discraft",
       "price": 240,
       "compareAt": null,
-      "stock": 1,
+      "stock": 0,
       "unique": true,
       "colors": [
         "#f57e25",
@@ -1171,7 +1171,7 @@
       "brand": "Discraft",
       "price": 240,
       "compareAt": null,
-      "stock": 1,
+      "stock": 0,
       "unique": true,
       "colors": [
         "#f57e25",
@@ -1229,7 +1229,7 @@
       "brand": "Discraft",
       "price": 240,
       "compareAt": null,
-      "stock": 1,
+      "stock": 0,
       "unique": true,
       "colors": [
         "#f57e25",
@@ -1374,7 +1374,7 @@
       "brand": "Discraft",
       "price": 220,
       "compareAt": null,
-      "stock": 1,
+      "stock": 0,
       "unique": true,
       "colors": [
         "#f57e25",
@@ -1548,7 +1548,7 @@
       "brand": "Discraft",
       "price": 190,
       "compareAt": null,
-      "stock": 1,
+      "stock": 0,
       "unique": true,
       "colors": [
         "#f57e25",
