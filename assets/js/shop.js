@@ -141,7 +141,9 @@
       else if (p.unique) out.push('<span class="badge badge--unique">' + esc(CFG.shop.uniqueBadge) + '</span>');
       const tierBadge = p.tier && (CFG.shop.tierBadges || {})[p.tier];
       if (tierBadge) out.push('<span class="badge badge--new">' + esc(tierBadge) + '</span>');
-      if (p.compareAt && p.compareAt > p.price) out.push('<span class="badge badge--deal">Deal</span>');
+      if (p.compareAt && p.compareAt > p.price) {
+        out.push('<span class="badge badge--deal">' + Math.round((1 - p.price / p.compareAt) * 100) + '% off</span>');
+      }
       if (!p.unique && p.stock <= CFG.shop.lowStockAt && (!q.known || q.nextBooked)) {
         out.push('<span class="badge badge--low">Only ' + p.stock + ' left</span>');
       }
