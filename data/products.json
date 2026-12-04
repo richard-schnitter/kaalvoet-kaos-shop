@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-03T20:17:29Z",
+  "updated": "2026-12-04T09:32:03Z",
   "currency": "ZAR",
   "products": [
     {
@@ -301,7 +301,7 @@
       "brand": "Discraft",
       "price": 240,
       "compareAt": null,
-      "stock": 1,
+      "stock": 0,
       "unique": true,
       "colors": [
         "#f57e25",
@@ -678,7 +678,7 @@
       "brand": "Discraft",
       "price": 240,
       "compareAt": null,
-      "stock": 1,
+      "stock": 0,
       "unique": true,
       "colors": [
         "#f57e25",
@@ -881,7 +881,7 @@
       "brand": "Discraft",
       "price": 240,
       "compareAt": null,
-      "stock": 1,
+      "stock": 0,
       "unique": true,
       "colors": [
         "#f57e25",
@@ -1084,7 +1084,7 @@
       "brand": "Discraft",
       "price": 240,
       "compareAt": null,
-      "stock": 1,
+      "stock": 0,
       "unique": true,
       "colors": [
         "#f57e25",
